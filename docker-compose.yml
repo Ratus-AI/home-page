@@ -1,0 +1,14 @@
+services:
+  ratus-page:
+    build:
+      context: .
+      args:
+        # 根路径部署时留空
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
+    image: ratus-page:latest
+    container_name: ratus-page
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
+    restart: unless-stopped

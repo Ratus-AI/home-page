@@ -1,0 +1,22 @@
+{
+  "name": "ratus-page",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ratus 官网首页复刻版 · Next.js + Docker",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "smoke": "bash scripts/smoke.sh"
+  },
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,11 @@
+packages:
+  - "."
+
+# 原生依赖构建授权固化在这里，避免 pnpm approve-builds 写出半成品占位符。
+allowBuilds:
+  # 不用 next/image，sharp 不需要也禁止装
+  sharp: false
+
+# 供应链基线：不用奇异来源的传递依赖，新包至少等 7 天再装。
+blockExoticSubdeps: true
+minimumReleaseAge: 10080

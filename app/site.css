@@ -1,0 +1,19 @@
+/*
+ * 复刻补充：Next 基线与静态资源基线。
+ * 原站样式全部在 globals.css，这里不覆盖任何视觉规则。
+ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 原站用 width/height 属性 + `.brand img{height:auto}` 控制 logo 尺寸，
+   这里只兜住窄屏下 SVG 不溢出。 */
+img,
+svg {
+  max-width: 100%;
+}
+
+.skip {
+  text-decoration: none;
+}
