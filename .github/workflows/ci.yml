@@ -91,8 +91,11 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ env.SUBPATH }}
 
+      # 子路径构建的产物里首页链接是 /channel/ratus，校验器需要知道前缀才能视为等价。
       - name: 子路径构建产物仍然保真
         run: pnpm parity
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.SUBPATH }}
 
   docker:
     name: 镜像构建与冒烟

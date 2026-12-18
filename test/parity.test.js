@@ -15,6 +15,9 @@ import {
 
 const BUILD_HTML = ".next/server/app/index.html";
 
+// 子路径构建的产物里首页链接是 /channel/xxx，需要告诉分词器才能视为等价。
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
+
 async function readLayout() {
   return readFile("app/layout.jsx", "utf8");
 }
@@ -50,8 +53,8 @@ test(
   "DOM：构建产物与原件 body 的结构、class、文案完全一致",
   { skip: !existsSync(BUILD_HTML) },
   async () => {
-    const expected = tokenizeBody(await readFile(FIXTURES.html, "utf8"));
-    const actual = tokenizeBody(await readFile(BUILD_HTML, "utf8"));
+    const expected = tokenizeBody(await readFile(FIXTURES.html, "utf8"), { basePath: BASE_PATH });
+    const actual = tokenizeBody(await readFile(BUILD_HTML, "utf8"), { basePath: BASE_PATH });
 
     if (expected.length !== actual.length || expected.some((t, i) => t !== actual[i])) {
       const { changes } = diffTokens(expected, actual, 20);

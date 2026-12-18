@@ -18,7 +18,29 @@ jobs:
         with:
           persist-credentials: false
 
+      # Dependency review 需要仓库开启 Dependency graph（Settings → Security →
+      # Dependency graph）。本仓库当前未开启，且 API 改不动（需 org admin），
+      # 所以先探测一下：没开启就明确跳过，而不是让 PR 永远红着。
+      - name: 探测 Dependency graph 是否可用
+        id: graph
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/repos/$REPO/dependency-graph/sbom")
+          if [ "$code" = "200" ]; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Dependency review 已跳过::仓库未开启 Dependency graph（HTTP $code），开启后本工作流会自动生效。"
+          fi
+
       - name: 审查依赖变更
+        if: steps.graph.outputs.enabled == 'yes'
         uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48  # v4.9.0
         with:
           fail-on-severity: high
