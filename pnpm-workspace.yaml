@@ -9,3 +9,10 @@ allowBuilds:
 # 供应链基线：不用奇异来源的传递依赖，新包至少等 7 天再装。
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
+# 不允许把已信任的版本降级到安全性更低的旧版本（防降级投毒）。
+trustPolicy: no-downgrade
+
+# next 15 自带的 postcss 8.4.31 有两个已修复漏洞（信息泄露 / 路径穿越），
+# 强制拉到 8.5.18+。8.x 小版本兼容，构建与截图保真度已复验。
+overrides:
+  postcss: ^8.5.18

@@ -31,8 +31,19 @@ ENV NODE_ENV=production \
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
-RUN chown -R node:node /app
-USER node
+# 两件与安全有关的事：
+#   1. apt upgrade 拉入已修复的 Debian 包（trivy 会扫 base image）
+#   2. 删掉 node 镜像自带的 npm / corepack / yarn —— 运行时只跑 node server.js，
+#      这些工具带了一大堆 node-pkg 漏洞（cross-spawn、brace-expansion 等），删完直接清零。
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn-* \
+ && chown -R node:node /app
+USER 1000:1000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
