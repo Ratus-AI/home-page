@@ -36,7 +36,11 @@ jobs:
         run: node node_modules/next/dist/bin/next build
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
-      - run: pnpm test
+      # 构建产物是子路径的，DOM 保真度用例需要知道前缀才能把首页链接视为等价。
+      - name: 单测（含样式/DOM 保真度、无障碍回归）
+        run: pnpm test
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
       - name: 保真度校验（子路径构建产物）
         run: pnpm parity
         env:
