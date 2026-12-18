@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # 多阶段：deps → builder → runner。runner 只装 standalone 产物，镜像更小。
-FROM node:22-bookworm AS deps
+FROM node:25-bookworm AS deps
 WORKDIR /app
 # pnpm-workspace.yaml 必须一起 COPY：allowBuilds 开关在那里，
 # 少了它会触发 ERR_PNPM_IGNORED_BUILDS，pnpm 11 直接非零退出。
@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile
 
-FROM node:22-bookworm AS builder
+FROM node:25-bookworm AS builder
 WORKDIR /app
 # 部署在共享 ALB 子路径下时由 CI 传入（如 /channel/ratus）；本地/根路径默认空。
 # NEXT_PUBLIC_* 是构建期变量，next build 会把它内联进客户端产物，改路径必须重建镜像。
@@ -19,7 +19,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN node node_modules/next/dist/bin/next build
 
-FROM node:22-bookworm-slim AS runner
+FROM node:25-bookworm-slim AS runner
 WORKDIR /app
 ARG NEXT_PUBLIC_BASE_PATH=""
 ENV NODE_ENV=production \
