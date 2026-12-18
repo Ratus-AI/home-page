@@ -6,7 +6,10 @@ WORKDIR /app
 # 少了它会触发 ERR_PNPM_IGNORED_BUILDS，pnpm 11 直接非零退出。
 # 不要用 `|| npm ci` 兜底：仓库只有 pnpm-lock.yaml，没有 package-lock.json。
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+# Node 25 不再捆绑 corepack，改用 npm 装固定版本的 pnpm；
+# 版本必须与 package.json 的 packageManager 一致。
+RUN npm install -g pnpm@11.7.0 \
+ && pnpm install --frozen-lockfile
 
 FROM node:25-bookworm AS builder
 WORKDIR /app

@@ -1,14 +1,12 @@
-import { FlatCompat } from "@eslint/eslintrc";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
+// eslint-config-next 16 起直接导出 flat config 数组，不再需要 @eslint/eslintrc 的
+// FlatCompat 桥接（用它反而会撞 "Converting circular structure to JSON"）。
+import next from "eslint-config-next/core-web-vitals";
 
 const config = [
   {
     ignores: [".next/**", "node_modules/**", "out/**", "test/fixtures/**"],
   },
-  ...compat.extends("next/core-web-vitals"),
+  ...next,
   {
     // flat config 默认只匹配 .js/.mjs/.cjs，不声明的话 .jsx 会被静默跳过
     files: ["**/*.{js,jsx,mjs}"],
