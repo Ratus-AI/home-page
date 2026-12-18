@@ -1,5 +1,9 @@
 # Ratus — 把你的想法，做出来
 
+[![CI](https://github.com/Ratus-AI/home-page/actions/workflows/ci.yml/badge.svg)](https://github.com/Ratus-AI/home-page/actions/workflows/ci.yml)
+[![Image](https://github.com/Ratus-AI/home-page/actions/workflows/image.yml/badge.svg)](https://github.com/Ratus-AI/home-page/actions/workflows/image.yml)
+[![CodeQL](https://github.com/Ratus-AI/home-page/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ratus-AI/home-page/actions/workflows/codeql.yml)
+
 官网首页的 Next.js 复刻版。技术栈对齐 `blacktalk-challenge`：Next.js 15 App Router +
 JSX + pnpm + 多阶段 Dockerfile。
 
@@ -44,10 +48,12 @@ scripts/
   check-parity.mjs     保真度校验 CLI（构建产物或运行中的站点）
   lib/parity.mjs       分词、diff、规则单元解析
   smoke.sh             起容器 → 核文案 → 核静态资源
+  render-deployment.py 把镜像 tag / basePath 渲染进 K8s 清单
 test/
   fixtures/            原件基线：original.html / original.css
   parity.test.js       样式与 DOM 保真度
   a11y.test.js         无障碍与 SEO 回归
+deploy/k8s/            ConfigMap、nginx sidecar、Deployment、Service
 public/assets/         ratus-lockup.svg / ratus-logotype.svg
 ```
 
@@ -67,6 +73,14 @@ pnpm format:check        # prettier
 pnpm test                # node --test，DOM 用例需要先 build
 pnpm parity              # 对 .next/server/app/index.html 做保真度校验
 pnpm parity http://127.0.0.1:3000   # 对运行中的服务校验
+```
+
+子路径构建时，`pnpm test` 和 `pnpm parity` 都要带上同样的 `NEXT_PUBLIC_BASE_PATH`，
+否则产物里的首页链接 `/channel/xxx` 会被当成偏差：
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/channel/ratus node node_modules/next/dist/bin/next build
+NEXT_PUBLIC_BASE_PATH=/channel/ratus pnpm test
 ```
 
 ## Docker
@@ -102,17 +116,29 @@ docker run -d -p 3000:3000 -e NEXT_PUBLIC_BASE_PATH=/channel/ratus ratus-page
 `lib/asset.js` 里的 `asset()` 负责给 `public/` 资源补前缀 —— `public/` 不会被 Next
 自动加 basePath，绕过它会出现 404。
 
+## 镜像说明
+
+- 三阶段：`deps`（pnpm 装依赖）→ `builder`（next build）→ `runner`（slim + standalone）。
+- `output: "standalone"`，runner 只带 runtime 需要的 node_modules 子集；不用 `next/image`，
+  所以 `sharp` 在 `pnpm-workspace.yaml` 里明确 `allowBuilds: false`。
+- runner 阶段做了两件安全相关的事：`apt-get upgrade` 拉入已修复的 Debian 包；删掉 node
+  镜像自带的 `npm` / `corepack` / `yarn`（运行时只跑 `node server.js`，这些工具带了一堆
+  已报漏洞的依赖）。
+- 以 `USER 1000:1000`（即 `node` 用户）运行，`HEALTHCHECK` 打 `/api/health`。
+- 镜像不可变，重建即回滚。`docker images` 报约 573 MB，容器内 `/app` 实际 64 MB，
+  其余是 node 基础镜像。
+
 ## CI
 
-| 工作流                  | 触发             | 做什么                                                 |
-| ----------------------- | ---------------- | ------------------------------------------------------ |
-| `ci.yml` → static       | push / PR        | eslint、prettier、yamllint、锁文件与 package.json 同步 |
-| `ci.yml` → test         | push / PR        | 根路径构建 → 单测 → 保真度 → 子路径构建 → 再校验       |
-| `ci.yml` → docker       | push / PR        | 按线上子路径真构建镜像 → 冒烟 → 体积上限 → 健康检查    |
-| `image.yml`             | main / tag       | 推 GHCR，附 SBOM 与 provenance，Trivy 扫高危           |
-| `codeql.yml`            | push / PR / 每周 | JavaScript 代码扫描（security-extended）               |
-| `dependency-review.yml` | PR               | 依赖变更审查，高危直接拦                               |
-| `deploy-dev.yml`        | PR / dev         | PR 只跑检查；dev 推镜像到 Harbor 并发布到 dev 集群     |
+| 工作流                  | 触发             | 做什么                                                          |
+| ----------------------- | ---------------- | --------------------------------------------------------------- |
+| `ci.yml` → static       | push / PR        | eslint、prettier、yamllint、锁文件与 package.json 同步          |
+| `ci.yml` → test         | push / PR        | 根路径构建 → 单测 → 保真度 → 子路径构建 → 再校验                |
+| `ci.yml` → docker       | push / PR        | 按线上子路径真构建镜像 → 冒烟 → 容器内体检（体积 + 无 devDeps） |
+| `image.yml`             | main / tag       | 推 GHCR，附 SBOM 与 provenance，Trivy 扫高危                    |
+| `codeql.yml`            | push / PR / 每周 | JavaScript 代码扫描（security-extended）                        |
+| `dependency-review.yml` | PR               | 依赖变更审查（仓库未开 Dependency graph 时自动跳过并打 notice） |
+| `deploy-dev.yml`        | PR / dev         | PR 只跑检查；dev 推镜像到 Harbor 并发布到 dev 集群              |
 
 约定：
 
@@ -120,22 +146,37 @@ docker run -d -p 3000:3000 -e NEXT_PUBLIC_BASE_PATH=/channel/ratus ratus-page
 - checkout 一律 `persist-credentials: false`，避免凭据留在工作区。
 - `${{ }}` 不进 `run:`，统一走 `env:`，防止模板注入。
 - dependabot 的 `cooldown` 与 `pnpm-workspace.yaml` 的 `minimumReleaseAge: 10080` 对齐，
-  新版本先放 7 天。
+  新版本先放 7 天；同时开了 `trustPolicy: no-downgrade`。
+
+## 安全
+
+- 镜像扫描：`trivy image --severity CRITICAL,HIGH --ignore-unfixed` 当前 **0 个**。
+  历史：初版扫出 55 个（node 自带 npm 37 个 + Debian 包 18 个 + postcss 2 个），
+  已在 Dockerfile 与 `pnpm-workspace.yaml` 里逐项处理。
+- `postcss` 用 pnpm override 强制 8.5.18+（next 15 默认带 8.4.31，有两个已修复漏洞）；
+  升级后 4 档截图仍与原站逐像素一致。
+- 依赖入口全部锁定：action 用 SHA、dependabot 有 cooldown、pnpm 有 `blockExoticSubdeps`
+  与 `trustPolicy`。
+
+## 依赖更新
+
+dependabot 每周一开 PR，按组聚合（eslint / react / actions / docker / npm）。
+
+> 注意：next 15 → 16 是大版本升级，CI 会过但行为可能需要人工确认，别直接合。
+
+## 已知待办
+
+- **Dependency graph 未开启**：`dependency-review.yml` 现在会跳过并打 notice。需要
+  org admin 在 Settings → Security → 打开 Dependency graph，开完工作流自动生效。
+- **`DEV_BASE_PATH`**：`deploy-dev.yml` 里按 `/channel/home` 配置，TargetGroupBinding 名
+  `home-page-public`。以 infra 实际分配为准。
+- **`CODEOWNERS`**：`@Ratus-AI/maintainers` 是占位团队名，不存在时 GitHub 会忽略该规则。
 
 装提交前钩子（跑 eslint + 单测）：
 
 ```bash
 git config core.hooksPath .githooks
 ```
-
-## 镜像说明
-
-- 三阶段：`deps`（pnpm 装依赖）→ `builder`（next build）→ `runner`（slim + standalone）。
-- `output: "standalone"`，runner 只带 runtime 需要的 node_modules 子集；不用 `next/image`，
-  所以 `sharp` 在 `pnpm-workspace.yaml` 里明确 `allowBuilds: false`。
-- 以 `node` 用户运行，`HEALTHCHECK` 打 `/api/health`。
-- 镜像不可变，重建即回滚；`docker images` 报 515 MB，容器内 `/app` 实际只有 64 MB，
-  其余是 node 基础镜像。
 
 ## 部署
 
