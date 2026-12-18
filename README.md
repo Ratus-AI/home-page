@@ -88,6 +88,8 @@ NEXT_PUBLIC_BASE_PATH=/channel/ratus pnpm test
 
 ## Docker
 
+本地或单机用。要上服务器看下一节「单机 Ubuntu 部署」。
+
 ```bash
 # 构建 + 起容器（推荐）
 docker compose up -d --build
@@ -104,6 +106,73 @@ docker run -d --name ratus-page -p 3000:3000 ratus-page
 ```bash
 pnpm smoke
 bash scripts/smoke.sh ratus-page:latest 3101
+```
+
+## 单机 Ubuntu 部署（推荐路径）
+
+**不需要改任何代码。** Dockerfile 和 `docker-compose.yml` 本来就能直接在单机跑，
+K8s 那套（`deploy/k8s/`、`deploy-dev.yml`）只是额外选项，单机用不到。
+
+```bash
+# 1. 装 Docker（官方脚本，Ubuntu 22.04/24.04 都行）
+curl -fsSL https://get.docker.com | sh
+
+# 2. 拉代码
+git clone https://github.com/Ratus-AI/home-page.git
+cd home-page
+
+# 3. 构建并起容器（首次构建约 1-2 分钟，之后有缓存）
+docker compose up -d --build
+
+# 4. 验证
+curl -sS http://127.0.0.1:3000/api/health     # {"ok":true,...}
+curl -sS http://127.0.0.1:3000/ | head -c 200  # 首页 HTML
+```
+
+容器默认只绑 `127.0.0.1:3000`，不直接对外。要直接对外就用
+`BIND_ADDR=0.0.0.0 docker compose up -d`。
+
+### 配域名 + HTTPS
+
+单机上有两件事要做：反向代理到 3000、给域名上证书。nginx 示例见
+[`deploy/ubuntu/nginx.conf`](deploy/ubuntu/nginx.conf)：
+
+```bash
+sudo apt install -y nginx
+sudo cp deploy/ubuntu/nginx.conf /etc/nginx/sites-available/ratus-page
+# 把里面的 server_name 改成你的域名
+sudo ln -s /etc/nginx/sites-available/ratus-page /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+
+# 证书（自动改 nginx 配置并加 443 + 跳转）
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d ratus.cn -d www.ratus.cn
+```
+
+### 更新与回滚
+
+```bash
+git pull && docker compose up -d --build   # 更新
+docker compose logs -f --tail 50           # 看日志
+docker compose down                        # 停掉
+```
+
+镜像不可变、无持久化数据，回滚就是 `git checkout <上一个 commit>` 后重新 build。
+
+### 国内服务器的两个坑
+
+- **拉 Docker Hub 慢/超时**：给 Docker 配镜像源（`/etc/docker/daemon.json` 的
+  `registry-mirrors`），或者本地 build 好 `docker save` 传上去 `docker load`。
+- **npm registry 慢**：`pnpm install` 在构建阶段跑，可在 Dockerfile 里换成国内源，
+  或用代理构建。构建完的镜像不依赖网络。
+
+### 验证部署成功
+
+```bash
+# 页脚应该能看到备案号
+curl -sS http://127.0.0.1:3000/ | grep -o '沪ICP备2026070179号'
+# 静态资源 200
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/assets/ratus-lockup.svg
 ```
 
 ## 挂在子路径下
@@ -167,7 +236,10 @@ dependabot 每周一开 PR，按组聚合（eslint / react / actions / docker / 
 
 > 注意：next 15 → 16 是大版本升级，CI 会过但行为可能需要人工确认，别直接合。
 
-## 部署还差什么
+## 部署还差什么（仅 K8s 路线）
+
+> 单机 Ubuntu 部署**不用看这一节** —— 上面「单机 Ubuntu 部署」照做就能上。
+> 下面只适用于走 `deploy-dev.yml` 发到 dev 集群（Harbor + EKS + 共享 ALB）。
 
 代码这边已经就绪（镜像能构、冒烟能过、工作流能跑），
 但 `deploy-dev.yml` 目前**一次也没真正发布过** —— 它还缺下面这些。

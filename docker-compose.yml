@@ -3,12 +3,14 @@ services:
     build:
       context: .
       args:
-        # 根路径部署时留空
+        # 根路径部署时留空；挂在子路径下再传
         NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
     image: ratus-page:latest
     container_name: ratus-page
+    # 默认只监听回环，由同机 nginx/caddy 反代 80/443。
+    # 想直接对外暴露 3000 就 `BIND_ADDR=0.0.0.0 docker compose up -d`
     ports:
-      - "3000:3000"
+      - "${BIND_ADDR:-127.0.0.1}:3000:3000"
     environment:
       NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
     restart: unless-stopped
