@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# 默认只读；需要写权限的 job 单独声明。
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 与线上一致的子路径；构建期变量，改路径必须重建产物。
+  SUBPATH: /channel/ratus
+
+jobs:
+  static:
+    name: 静态检查（eslint / prettier / yamllint）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      # 本仓库只有 pnpm-lock.yaml，缓存必须用 pnpm，否则 setup-node 找不到 package-lock.json。
+      # 版本唯一来源是 package.json 的 packageManager，action-setup@v4 会自动读。
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 锁文件必须与 package.json 同步
+        run: git diff --exit-code -- pnpm-lock.yaml
+
+      - name: eslint
+        run: pnpm lint
+
+      - name: prettier
+        run: pnpm format:check
+
+      - name: yamllint
+        run: |
+          pipx install yamllint
+          yamllint -c .yamllint.yml .github/workflows docker-compose.yml
+
+  test:
+    name: 单测 + 构建（根路径 / 子路径）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # DOM 保真度用例读 .next/server/app/index.html，所以必须先 build 再 test。
+      - name: 构建（根路径）
+        run: node node_modules/next/dist/bin/next build
+
+      - name: 单测（含样式/DOM 保真度、无障碍回归）
+        run: pnpm test
+
+      - name: 单测覆盖率
+        run: |
+          node --test --experimental-test-coverage test/*.test.js \
+            | sed -n '/start of coverage/,/end of coverage/p'
+
+      - name: 保真度校验（对构建产物）
+        run: pnpm parity
+
+      - name: 构建（部署子路径，验证 basePath 不炸）
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.SUBPATH }}
+
+      - name: 子路径构建产物仍然保真
+        run: pnpm parity
+
+  docker:
+    name: 镜像构建与冒烟
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      # 部署产物就是镜像。单测/构建跑在宿主机上，发现不了 Dockerfile 的问题
+      # （比如 deps 阶段漏 COPY pnpm-workspace.yaml）。这里按线上子路径真构建、真起容器。
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+
+      - name: 构建镜像（带部署子路径）
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: .
+          load: true
+          tags: ratus-page:ci
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=${{ env.SUBPATH }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 冒烟（子路径）
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.SUBPATH }}
+        run: bash scripts/smoke.sh ratus-page:ci 4000
+
+      # 用容器内的 /app 体积卡门：docker images 的 SIZE 在不同存储后端下口径不一
+      # （containerd 下会算上共享层），inspect 的 .Size 又只算一层，都不可靠。
+      - name: 镜像内容体检（体积上限 + 不能打进 devDependencies）
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh ratus-page:ci -c '
+            set -e
+            du -sm /app | awk "{ if (\$1 > 200) { print \"✗ /app 体积 \" \$1 \" MB 超过 200 MB\"; exit 1 } else print \"✓ /app 体积 \" \$1 \" MB\" }"
+            for pkg in eslint prettier eslint-config-next; do
+              if [ -d "/app/node_modules/\$pkg" ]; then echo "✗ devDependency \$pkg 被打进了运行时镜像"; exit 1; fi
+            done
+            echo "✓ devDependencies 未进入运行时镜像"
+          '
+
+      - name: 容器内健康检查
+        run: |
+          docker run -d --name health -p 4100:3000 \
+            -e NEXT_PUBLIC_BASE_PATH=${{ env.SUBPATH }} ratus-page:ci
+          for i in $(seq 1 40); do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' health)" = "healthy" ]; then
+              echo "✓ healthy"; exit 0
+            fi
+            sleep 1
+          done
+          echo "✗ 容器未进入 healthy"; docker logs health; exit 1
+
+      - name: 失败时打印容器日志
+        if: failure()
+        run: docker logs health || true

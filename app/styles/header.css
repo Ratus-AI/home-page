@@ -1,0 +1,10 @@
+/* header.css — 顶栏：logo、导航、开发中标记。
+   规则按原站样式表顺序原样保留，仅按组件域分组。 */
+.header{height:96px;display:flex;align-items:center;justify-content:space-between}
+.brand,.footer-name{display:flex;align-items:center}
+.brand{min-height:40px}
+.brand img,.footer-name img{display:block;height:auto}
+nav{display:flex;align-items:center;gap:32px;font-size:14px}
+nav a{text-decoration:none;padding:10px 0}
+nav a:hover{text-decoration:underline;text-underline-offset:5px}
+.status{font-size:13px;padding:10px 14px;border:1px solid #cecec7;border-radius:4px}

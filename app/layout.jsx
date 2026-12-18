@@ -1,4 +1,14 @@
-import "./globals.css";
+// 原站样式按组件域拆成 8 个文件，import 顺序即层叠顺序，不能调换：
+// responsive.css 里的断点必须排在所有组件规则之后，否则同权重下会被覆盖。
+import "./styles/base.css";
+import "./styles/header.css";
+import "./styles/hero.css";
+import "./styles/examples.css";
+import "./styles/channel.css";
+import "./styles/development.css";
+import "./styles/footer.css";
+import "./styles/responsive.css";
+// 复刻补充的基线规则排在最后，避免被上方同名选择器盖掉。
 import "./site.css";
 
 export const metadata = {

@@ -1,0 +1,10 @@
+# GitHub Actions 的 shell 片段会超过默认 80 列；放宽到 180，避免刷屏。
+extends: default
+rules:
+  line-length:
+    max: 180
+    level: warning
+  truthy:
+    # GitHub Actions 的 `on:` 会被 yamllint 当成布尔值
+    check-keys: false
+  document-start: disable

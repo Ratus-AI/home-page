@@ -1,0 +1,201 @@
+# Ratus 首页 · dev 集群部署
+# 依赖前置（infra 仓库负责，见 DEPLOYMENT.md）：
+#   - TargetGroupBinding home-page-public（共享 ALB 的 /channel/home 路径）
+#   - 命名空间 ratus 下的镜像拉取 Secret ratus-pull
+# 与 blacktalk 不同，本应用是纯静态页：没有数据库、没有 PVC、没有持久化卷。
+# 发布流程用 scripts/render-deployment.py 填入镜像 tag、basePath 和 nginx ConfigMap 后缀。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-page-config
+  namespace: ratus
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+  # 必须与镜像构建参数 NEXT_PUBLIC_BASE_PATH 一致，否则 next start 路由前缀对不上
+  NEXT_PUBLIC_BASE_PATH: "__APP_BASE_PATH__"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-page-nginx__NGINX_CONFIG_SUFFIX__
+  namespace: ratus
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+
+    events { worker_connections 1024; }
+
+    http {
+      access_log /dev/stdout;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      sendfile on;
+      keepalive_timeout 65;
+      server_tokens off;
+
+      map $http_x_forwarded_proto $forwarded_proto {
+        default $scheme;
+        https https;
+      }
+
+      server {
+        listen 8080;
+        server_name _;
+
+        # ALB 直接检查这里；对应应用的真实健康接口带 basePath。
+        location = /api/health {
+          proxy_pass http://127.0.0.1:3000__APP_BASE_PATH__/api/health;
+          proxy_connect_timeout 3s;
+          proxy_read_timeout 5s;
+          access_log off;
+        }
+
+        # 静态资源内容哈希固定，长缓存；页面本身不缓存。
+        location ^~ __APP_BASE_PATH__/_next/static/ {
+          proxy_pass http://127.0.0.1:3000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_hide_header Cache-Control;
+          add_header Cache-Control "public, max-age=31536000, immutable" always;
+        }
+
+        location ^~ __APP_BASE_PATH__/assets/ {
+          proxy_pass http://127.0.0.1:3000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_hide_header Cache-Control;
+          add_header Cache-Control "public, max-age=86400" always;
+        }
+
+        location / {
+          proxy_pass http://127.0.0.1:3000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $forwarded_proto;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+          proxy_read_timeout 60s;
+          proxy_send_timeout 60s;
+          proxy_buffering off;
+          proxy_hide_header Cache-Control;
+          proxy_hide_header ETag;
+          add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+          add_header Pragma "no-cache" always;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-page
+  namespace: ratus
+  labels:
+    app: home-page
+spec:
+  # 纯静态页，无状态，可以滚动升级；副本数交给 HPA / 手工调整。
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: home-page
+  template:
+    metadata:
+      labels:
+        app: home-page
+    spec:
+      imagePullSecrets:
+        - name: ratus-pull
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: harbor.office.us.ratus.ai/ratus/home-page:RELEASE_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: home-page-config
+          readinessProbe:
+            httpGet:
+              path: __APP_BASE_PATH__/api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: __APP_BASE_PATH__/api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+        - name: gateway
+          image: nginx:1.28-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+            - name: nginx-tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: home-page-nginx__NGINX_CONFIG_SUFFIX__
+        - name: nginx-tmp
+          emptyDir: {}

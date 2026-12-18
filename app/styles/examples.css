@@ -1,0 +1,50 @@
+/* examples.css — 示例区：三张卡片与卡片内画面。
+   规则按原站样式表顺序原样保留，仅按组件域分组。 */
+.examples{background:#ecece8;padding:72px 0 76px}
+.section-top{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:36px}
+.section-top .eyebrow{margin-bottom:16px}
+.section-top h2{font-size:46px;line-height:1.2;font-weight:550;letter-spacing:-.055em;margin:0}
+.sample-label{font-size:12px;color:#74746e;padding-bottom:5px}
+.example-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.example-card{min-width:0;background:#f8f8f5}
+.example-art{height:320px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.article-art{background:var(--orange)}
+.gallery-art{background:var(--blue)}
+.app-art{background:var(--lime)}
+.story-window{width:76%;background:#fffdfa;border:1px solid #272724;box-shadow:8px 8px 0 #a9491e40}
+.window-top{display:flex;align-items:center;justify-content:space-between;padding:13px 17px;border-bottom:1px solid #dadad4;font-size:13px}
+.window-dots{letter-spacing:2px;font-size:18px;line-height:.8}
+.story-body{padding:24px 22px 28px}
+.story-body .small-label{font-size:12px;color:#73736b}
+.story-body>p{font-size:34px;font-weight:550;line-height:1.3;letter-spacing:-.04em;margin:16px 0 22px}
+.story-lines{display:flex;flex-direction:column;gap:8px}
+.story-lines i{height:2px;background:#c9c9bf;width:85%}
+.story-lines i:last-child{width:60%}
+.floating-note{position:absolute;bottom:30px;right:20px;color:#fff;background:var(--blue);font-size:14px;padding:13px 20px}
+.gallery-sheet{background:#f8f8f1;padding:12px;width:82%}
+.gallery-prints{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:208px}
+.type-print{background:#d8e896;display:flex;flex-direction:column;justify-content:center;padding:15px;color:#242c24;position:relative;overflow:hidden}
+.type-print>span:not(.print-dot){font-size:66px;font-weight:600;line-height:.98;letter-spacing:-.08em}
+.print-dot{position:absolute;width:24px;height:24px;border-radius:50%;background:#494bdd;right:11px;bottom:15px}
+.wave-print{background:#f0b5c4;overflow:hidden}
+.wave-print svg{width:100%;height:100%;fill:none;stroke:#b51d4c;stroke-width:13}
+.gallery-caption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:13px;padding-bottom:2px;font-size:13px}
+.gallery-caption>span:last-child{font-size:11px;color:#77776e;white-space:nowrap}
+.reading-window{background:#fffefa;width:86%;padding:20px;border:1px solid #727a5c;box-shadow:7px 7px 0 #798d3840}
+.reading-title{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:500}
+.reading-tabs{display:flex;gap:20px;font-size:12px;color:#75756e;margin:20px 0 5px;border-bottom:1px solid #deded5}
+.reading-tabs>span{padding-bottom:9px}
+.reading-tabs .selected{color:#202020;border-bottom:2px solid #202020}
+.reading-row{display:flex;align-items:center;gap:11px;padding:13px 0;border-bottom:1px solid #edede5}
+.book-cover{display:grid;place-content:center;font-size:12px;line-height:1.2;width:32px;height:42px;flex:0 0 32px}
+.cover-one{background:#494bdd;color:#fff}
+.cover-two{background:#ed7c3e;color:#241f19}
+.reading-row>div{display:flex;flex-direction:column;gap:5px}
+.reading-row strong{font-size:13px;font-weight:500}
+.reading-row>div>span{font-size:11px;color:#79796f}
+.reading-mark{margin-left:auto;font-size:11px;color:#626657;white-space:nowrap}
+.reading-footer{font-size:12px;color:#78786f;margin-top:16px}
+.example-copy{padding:27px 25px 31px}
+.kind{font-size:13px;color:#70706a}
+.example-copy h3{font-size:25px;font-weight:500;line-height:1.4;letter-spacing:-.04em;margin:13px 0 15px}
+.example-copy p{font-size:16px;line-height:1.8;color:#60605b;margin:0;max-width:325px}

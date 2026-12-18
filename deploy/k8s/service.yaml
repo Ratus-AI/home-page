@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: home-page
+  namespace: ratus
+  labels:
+    app: home-page
+spec:
+  type: ClusterIP
+  selector:
+    app: home-page
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

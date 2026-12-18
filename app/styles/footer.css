@@ -1,0 +1,4 @@
+/* footer.css — 页脚。
+   规则按原站样式表顺序原样保留，仅按组件域分组。 */
+.footer{display:flex;align-items:center;justify-content:space-between;gap:25px;padding-top:36px;padding-bottom:36px;color:#73736e;font-size:12px}
+.footer-name{min-height:32px}

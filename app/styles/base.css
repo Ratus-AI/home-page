@@ -1,0 +1,11 @@
+/* base.css — 变量、盒模型、文档基线、容器与跳转链接。
+   规则按原站样式表顺序原样保留，仅按组件域分组。 */
+:root{--ink:#202020;--muted:#60605e;--blue:#494bdd;--orange:#f47a32;--lime:#d8e896;--line:#deded8;--font:Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:32px}
+body{margin:0;background:#f7f7f4;color:var(--ink);font-family:var(--font);font-size:16px;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:6px}
+.wrap{width:calc(100% - 112px);max-width:1280px;margin:auto}
+.skip{position:absolute;top:-100px;padding:14px;background:var(--ink);color:#fff;z-index:5}
+.skip:focus{top:6px}

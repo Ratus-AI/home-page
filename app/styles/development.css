@@ -1,0 +1,8 @@
+/* development.css — 开发中 CTA。
+   规则按原站样式表顺序原样保留，仅按组件域分组。 */
+.development{background:var(--blue);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:40px;padding:52px 55px}
+.development .eyebrow{color:#d6d7ff;font-size:13px;margin-bottom:22px}
+.development h2{font-size:52px;line-height:1.15;letter-spacing:-.05em;font-weight:550;margin:0}
+.development-detail p{font-size:16px;line-height:1.8;color:#eeeefe;margin:0 0 22px}
+.development .button{background:#f8f8f4;color:#242424;border-color:#f8f8f4}
+.development .button:hover{background:#e5e5e0}

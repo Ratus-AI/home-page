@@ -1,0 +1,142 @@
+name: Dev checks and deployment
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEV_BASE_PATH: /channel/home
+  DEV_ORIGIN: https://app.ratus.ai
+
+concurrency:
+  group: home-page-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: 检查（单测 + 子路径构建 + 保真度）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - name: 构建（按线上子路径）
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+      - run: pnpm test
+      - name: 保真度校验（子路径构建产物）
+        run: pnpm parity
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+
+  deploy:
+    name: 发布到 dev
+    # dev 分支任何推送都自动发布，也保留手动 Run workflow 作为兜底。
+    # PR 只跑 checks，不会碰集群。
+    if: github.ref == 'refs/heads/dev'
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: harbor.office.us.ratus.ai/ratus/home-page:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4
+        with:
+          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
+          aws-region: us-east-1
+
+      - name: 检查 dev 前置资源
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias home-page-dev
+          kubectl --context home-page-dev -n ratus get secret ratus-pull -o name
+          kubectl --context home-page-dev get namespace ratus -o json \
+            | jq -e '.metadata.labels["eks.amazonaws.com/pod-readiness-gate-inject"] == "enabled"'
+          kubectl --context home-page-dev -n ratus get service home-page -o json \
+            | jq -e '.spec.selector == {app: "home-page"}
+                and any(.spec.ports[]; .port == 80 and .targetPort == 8080 and .protocol == "TCP")'
+          kubectl --context home-page-dev -n ratus get targetgroupbinding.eks.amazonaws.com home-page-public -o json \
+            | jq -e '.spec.serviceRef == {name: "home-page", port: 80} and .spec.targetType == "ip"'
+          manifest="$RUNNER_TEMP/home-page.yaml"
+          python3 scripts/render-deployment.py > "$manifest"
+          kubectl --context home-page-dev apply --dry-run=server -f deploy/k8s/service.yaml -f "$manifest"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3
+        with:
+          registry: harbor.office.us.ratus.ai
+          username: ${{ secrets.HARBOR_USER }}
+          password: ${{ secrets.HARBOR_TOKEN }}
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=${{ env.DEV_BASE_PATH }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 发布并验证 ALB 就绪
+        run: |
+          set -euo pipefail
+          kubectl --context home-page-dev apply -f deploy/k8s/service.yaml -f "$RUNNER_TEMP/home-page.yaml"
+          kubectl --context home-page-dev -n ratus rollout status deploy/home-page --timeout=5m
+          kubectl --context home-page-dev -n ratus get pods -l app=home-page -o json \
+            | jq -e --arg image "$IMAGE" '
+                [.items[] | select(.metadata.deletionTimestamp == null)
+                  | select(any(.spec.containers[]; .name == "app" and .image == $image))]
+                | length > 0 and all(.[]; . as $pod
+                    | [.spec.readinessGates[]?.conditionType | select(startswith("target-health."))] as $gates
+                    | ($gates | length) > 0 and all($gates[]; . as $gate
+                        | any($pod.status.conditions[]?; .type == $gate and .status == "True")))'
+          kubectl --context home-page-dev -n ratus exec deploy/home-page -c app -- node -e "
+          fetch('http://127.0.0.1:3000'+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/health')
+            .then(async r => {
+              const health = await r.json();
+              if (!r.ok || !health.ok) process.exit(1);
+              console.log('health ok');
+            })
+            .catch(() => process.exit(1))
+          "
+
+      - name: 验证公网入口
+        run: |
+          set -euo pipefail
+          url="$DEV_ORIGIN$DEV_BASE_PATH"
+          page=$(curl --fail --silent --show-error --location --max-time 15 --retry 4 "$url")
+          if [[ $page != *"$DEV_BASE_PATH/_next/static/"* ]]; then
+            echo "首页缺少带部署前缀的静态资源链接（$url）" >&2
+            exit 1
+          fi
+          if [[ $page != *"把你的想法"* ]]; then
+            echo "首页正文缺失（$url）" >&2
+            exit 1
+          fi
+          health=$(curl --fail --silent --show-error --location --max-time 15 --retry 4 "$url/api/health")
+          echo "$health" | jq -e '.ok == true'

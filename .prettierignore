@@ -1,0 +1,17 @@
+# 1) 样式是逐字冻结的复刻产物，格式化会破坏与 test/fixtures/original.css 的等价性。
+app/styles/**
+app/site.css
+
+# 2) JSX 里全是中文文案，Prettier 重排换行会改变渲染出的空白，直接破坏像素级一致。
+app/**/*.jsx
+components/**/*.jsx
+
+# 3) 原件基线，任何改动都应该是零。
+test/fixtures/**
+
+# 4) 生成物，不是手写的。
+pnpm-lock.yaml
+
+# 5) 工作流 YAML 归 yamllint + actionlint 管：
+#    yamllint 要求行内注释前两个空格，prettier 会改成 1 个，两边打架。
+.github/**
