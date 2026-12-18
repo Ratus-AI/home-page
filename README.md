@@ -21,8 +21,11 @@ JSX + pnpm + 多阶段 Dockerfile。
 | Logo       | 原内联 SVG 抽出成文件                          | 与 `ratus-lockup.svg` / `ratus-logotype.svg` 相同               |
 | 渲染结果   | 8 档宽度（360→1920）无头 Chrome 截图           | SHA-256 与原站逐像素相同                                        |
 
-唯一有意的改动：品牌与页脚的 `href="#"` 改成 `/`（避免跳回锚点后 URL 停在 `#`）。
-`scripts/lib/parity.mjs` 里登记了这一处偏差，其余一律严格比对。
+有意的改动只有两处，都在 `scripts/lib/parity.mjs` 里登记，其余一律严格比对：
+
+- 品牌与页脚的 `href="#"` 改成 `/`（避免跳回锚点后 URL 停在 `#`）。
+- 页脚新增备案号 `沪ICP备2026070179号`（工信部要求，外链 `beian.miit.gov.cn`）。
+  比对前连同分隔符一起剔除，所以不影响 385 个 token 的保真度断言。
 
 ## 目录
 

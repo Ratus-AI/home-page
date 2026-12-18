@@ -62,10 +62,14 @@ test("所有图片都有 alt 与尺寸，避免布局抖动", { skip }, async ()
   }
 });
 
-test("没有指向首页锚的死链，也没有外链资源", { skip }, async () => {
+test("没有指向首页锚的死链，也不依赖外部资源", { skip }, async () => {
   const html = await htmlReady();
   assert.equal((html.match(/href="#"/g) ?? []).length, 0, 'href="#" 会把 URL 停在 #');
-  assert.equal((html.match(/(?:src|href)="https?:\/\//g) ?? []).length, 0, "不应依赖外部资源");
+  // 唯一允许的外链是页脚备案号（工信部要求可点击）
+  const external = (html.match(/(?:src|href)="https?:\/\/[^"]*"/g) ?? []).filter(
+    (attr) => !attr.includes("beian.miit.gov.cn"),
+  );
+  assert.deepEqual(external, [], "除备案号外不应依赖外部资源");
 });
 
 test("正文没有内联样式，样式全部走 CSS 文件", { skip }, async () => {

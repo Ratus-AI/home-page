@@ -26,7 +26,9 @@ export function tokenizeBody(html, { basePath = "" } = {}) {
     .replace(/<svg[\s\S]*?<\/svg>/gi, "<svg></svg>")
     .replace(/<!--[\s\S]*?-->/g, "")
     // Next 的流式标记是个空 div，不是页面结构的一部分
-    .replace(/<div[^>]*><\/div>/g, "");
+    .replace(/<div[^>]*><\/div>/g, "")
+    // 上线必需的新增：页脚备案号。原件没有这一段，比对前连同分隔符一起剔除。
+    .replace(/\s*·\s*<a[^>]*beian\.miit\.gov\.cn[^>]*>[^<]*<\/a>/gi, "");
 
   const tokens = [];
   let cursor = 0;
