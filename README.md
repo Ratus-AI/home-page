@@ -167,13 +167,53 @@ dependabot 每周一开 PR，按组聚合（eslint / react / actions / docker / 
 
 > 注意：next 15 → 16 是大版本升级，CI 会过但行为可能需要人工确认，别直接合。
 
-## 已知待办
+## 部署还差什么
 
-- **Dependency graph 未开启**：`dependency-review.yml` 现在会跳过并打 notice。需要
-  org admin 在 Settings → Security → 打开 Dependency graph，开完工作流自动生效。
-- **`DEV_BASE_PATH`**：`deploy-dev.yml` 里按 `/channel/home` 配置，TargetGroupBinding 名
-  `home-page-public`。以 infra 实际分配为准。
-- **`CODEOWNERS`**：`@Ratus-AI/maintainers` 是占位团队名，不存在时 GitHub 会忽略该规则。
+代码这边已经就绪（镜像能构、冒烟能过、工作流能跑），
+但 `deploy-dev.yml` 目前**一次也没真正发布过** —— 它还缺下面这些。
+按“谁能做”分三组，详细步骤见 [DEPLOYMENT.md](DEPLOYMENT.md)。
+
+### 仓库管理员（本仓库 Settings）
+
+- [ ] **建 `dev` 分支**：`deploy-dev.yml` 的发布 job 条件是
+      `github.ref == 'refs/heads/dev'`，而现在远端只有 `main`，
+      所以永远只跑检查、不发布。
+      `git push origin main:refs/heads/dev`
+- [ ] **配 `HARBOR_USER` / `HARBOR_TOKEN`**：当前仓库和 `dev` 环境下的 Secrets 都是 **0 个**，
+      推镜像这一步会直接失败。
+- [ ] **建 `dev` Environment**：工作流里写了 `environment: dev`，当前 Environments 也是 **0 个**。
+      （首次跑会自动建，但建议先建好并限制分支，顺便把上面两个 Secret 放进去。）
+- [ ] **确认 `DEV_BASE_PATH`**：`deploy-dev.yml` 里按 `/channel/home` 写的，
+      改路径要同步改 `deploy/k8s/home-page.yaml` 的 ConfigMap 与 nginx 配置。
+- [ ] **确认 `CODEOWNERS`**：`@Ratus-AI/maintainers` 是占位团队名，
+      团队不存在时 GitHub 会静默忽略这条规则。
+- [ ] **开启 Dependency graph**：Settings → Security → 打开后 `dependency-review.yml`
+      自动生效（现在会探测到不可用并跳过，不会红）。
+
+### infra 仓库 / 集群侧
+
+- [ ] **共享 ALB 路由**：`/channel/home` 转发到本应用的 Service。
+- [ ] **TargetGroupBinding `home-page-public`**：`deploy-dev.yml` 会检查它，
+      不存在就停在“检查 dev 前置资源”这一步。
+- [ ] **`ratus-pull` 镜像拉取 Secret**（命名空间 `ratus`）。
+- [ ] **命名空间标签**：`ratus` 需要 `eks.amazonaws.com/pod-readiness-gate-inject: enabled`，
+      否则 Pod 不会注入 ALB readiness gate，发布后的校验会失败。
+- [ ] **先 apply `deploy/k8s/service.yaml`**，再应用 TargetGroupBinding ——
+      绑定必须在首个 Pod 创建前就绪。
+
+### AWS / 权限
+
+- [ ] **OIDC 角色信任**：`dev-github-deployer` 的信任策略得允许本仓库
+      （`repo:Ratus-AI/home-page:*`）。如果它只信任了 `blacktalk-page`，
+      `configure-aws-credentials` 会直接报错。
+- [ ] **Harbor 推送权限**：`ratus/home-page` 这个仓库路径要么存在，要么允许自动创建。
+
+### 可选
+
+- [ ] **GHCR 镜像可见性**：`image.yml` 推到 GHCR 的包默认是私有的，
+      要给集群/其他人拉就得改成 public 或配 pull token。
+- [ ] 本地还留着一个 `merge-test` 分支（已 fast-forward 进 `main`），可以删：
+      `git branch -d merge-test`。
 
 装提交前钩子（跑 eslint + 单测）：
 
@@ -185,3 +225,5 @@ git config core.hooksPath .githooks
 
 K8s 部署见 [DEPLOYMENT.md](DEPLOYMENT.md) 与 `deploy/k8s/`。
 与 `blacktalk-challenge` 的差别：首页是纯静态页，没有 PVC、没有数据库，所以可以滚动升级。
+
+> 首次发布前，先把上面「部署还差什么」里的仓库项做完，否则 `deploy-dev.yml` 只会跑检查。
