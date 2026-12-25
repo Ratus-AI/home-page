@@ -1,6 +1,5 @@
 /*
- * 复刻补充：Next 基线与静态资源基线。
- * 原站样式全部在 globals.css，这里不覆盖任何视觉规则。
+ * 原站样式之外的补充规则。
  */
 
 html {
@@ -16,4 +15,46 @@ svg {
 
 .skip {
   text-decoration: none;
+}
+
+.footer a {
+  white-space: nowrap;
+}
+
+.police-filing {
+  display: inline-block;
+  margin-left: 16px;
+}
+
+.police-filing img {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+/* 触屏返回页面时链接可能仍有焦点，用文字和下划线提示焦点。 */
+@media (pointer: coarse) {
+  .police-filing:focus-visible {
+    outline: none;
+    color: var(--blue);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 850px) {
+  .footer {
+    column-gap: 16px;
+  }
+
+  .police-filing {
+    display: block;
+    width: fit-content;
+    margin: 8px 0 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .police-filing {
+    margin-left: 0;
+  }
 }

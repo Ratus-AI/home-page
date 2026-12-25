@@ -24,8 +24,9 @@ JSX + pnpm + 多阶段 Dockerfile。
 有意的改动只有两处，都在 `scripts/lib/parity.mjs` 里登记，其余一律严格比对：
 
 - 品牌与页脚的 `href="#"` 改成 `/`（避免跳回锚点后 URL 停在 `#`）。
-- 页脚新增备案号 `沪ICP备2026070179号`（工信部要求，外链 `beian.miit.gov.cn`）。
-  比对前连同分隔符一起剔除，所以不影响 385 个 token 的保真度断言。
+- 页脚增加 [沪ICP备2026070179号](https://beian.miit.gov.cn/) 和
+  [沪公网安备31010402337560号](https://beian.mps.gov.cn/#/query/webSearch?code=31010402337560)。
+  比对前移除这两条链接、分隔符和备案图标，外链地址由单测单独校验。
 
 ## 目录
 
@@ -57,7 +58,7 @@ test/
   parity.test.js       样式与 DOM 保真度
   a11y.test.js         无障碍与 SEO 回归
 deploy/k8s/            ConfigMap、nginx sidecar、Deployment、Service
-public/assets/         ratus-lockup.svg / ratus-logotype.svg
+public/assets/         ratus-lockup.svg / ratus-logotype.svg / police-filing.png
 ```
 
 ## 本地开发

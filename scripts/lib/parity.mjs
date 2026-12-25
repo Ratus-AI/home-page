@@ -27,8 +27,12 @@ export function tokenizeBody(html, { basePath = "" } = {}) {
     .replace(/<!--[\s\S]*?-->/g, "")
     // Next 的流式标记是个空 div，不是页面结构的一部分
     .replace(/<div[^>]*><\/div>/g, "")
-    // 上线必需的新增：页脚备案号。原件没有这一段，比对前连同分隔符一起剔除。
-    .replace(/\s*·\s*<a[^>]*beian\.miit\.gov\.cn[^>]*>[^<]*<\/a>/gi, "");
+    // 原件没有页脚的 ICP 和公安备案链接，比对前移除这两项及其分隔符和图标。
+    .replace(/\s*·\s*<a[^>]*beian\.miit\.gov\.cn[^>]*>[^<]*<\/a>/gi, "")
+    .replace(
+      /<a[^>]*beian\.mps\.gov\.cn[^>]*>\s*<img[^>]*>\s*沪公网安备31010402337560号<\/a>/g,
+      "",
+    );
 
   const tokens = [];
   let cursor = 0;
