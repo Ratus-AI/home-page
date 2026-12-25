@@ -21,6 +21,13 @@ svg {
   white-space: nowrap;
 }
 
+/* 让版权和备案信息占据右侧，Logo 与标语之间沿用页脚的列间距。 */
+@media (min-width: 601px) {
+  .footer > span:last-child {
+    margin-left: auto;
+  }
+}
+
 .police-filing {
   display: inline-block;
   margin-left: 16px;
@@ -53,8 +60,19 @@ svg {
   }
 }
 
+/* 窄平板提前使用手机字号，给跨年的版权区间留出空间。 */
+@media (max-width: 650px) {
+  .footer {
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 600px) {
+  .footer > span:last-child {
+    text-align: center;
+  }
+
   .police-filing {
-    margin-left: 0;
+    margin-inline: auto;
   }
 }

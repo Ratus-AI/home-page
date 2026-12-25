@@ -1,3 +1,4 @@
+import Copyright from "@/components/landing/Copyright";
 import { asset, HOME_HREF } from "@/lib/asset";
 
 export default function SiteFooter() {
@@ -13,7 +14,7 @@ export default function SiteFooter() {
       </a>
       <span>把想法做出来，把积累留下来。</span>
       <span>
-        © 2026 Ratus · ratus.cn ·{" "}
+        <Copyright /> · ratus.cn ·{" "}
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer noopener">
           沪ICP备2026070179号
         </a>
