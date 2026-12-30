@@ -9,6 +9,7 @@ import {
   FIXTURES,
   cssUnits,
   diffTokens,
+  readHomeBaseline,
   readSource,
   readStyleImports,
   tokenizeBody,
@@ -54,11 +55,10 @@ if (
 }
 
 console.log(`→ DOM：${target}`);
-const expectedHtml = await readFile(FIXTURES.html, "utf8");
 const actualHtml = await readSource(target);
 // 子路径部署时首页链接是 /channel/xxx，需告知校验器才能视为等价
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
-const expected = tokenizeBody(expectedHtml, { basePath });
+const expected = tokenizeBody(await readHomeBaseline(basePath), { basePath });
 const actual = tokenizeBody(actualHtml, { basePath });
 
 if (expected.length === actual.length && expected.every((t, i) => t === actual[i])) {

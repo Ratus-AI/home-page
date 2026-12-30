@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { asset, HOME_HREF } from "@/lib/asset";
 
-export default function SiteHeader() {
+export default function SiteHeader({ isAbout = false }) {
   return (
     <header className="header wrap">
       <a className="brand" href={HOME_HREF} aria-label="Ratus 首页">
@@ -12,8 +13,9 @@ export default function SiteHeader() {
         />
       </a>
       <nav aria-label="主导航">
-        <a href="#examples">能做什么</a>
-        <a href="#channel">如何创作</a>
+        <Link href="/about" aria-current={isAbout ? "page" : undefined}>
+          关于我们
+        </Link>
         <span className="status">正在开发中</span>
       </nav>
     </header>

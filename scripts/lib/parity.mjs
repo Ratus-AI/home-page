@@ -1,8 +1,6 @@
 // 复刻保真度校验器。两条硬约束：
-//   1. app/globals.css 必须与 test/fixtures/original.css 逐字节相同
+//   1. app/styles 的规则必须与 test/fixtures/original.css 一致
 //   2. 归一化后的 body 必须与 test/fixtures/original.html 的 body 完全一致
-// 归一化只做三件事：丢掉 head/注释/script、把 SVG 内容折叠、压缩空白。
-// 任何 class 名、文案、元素顺序的改动都会被抓出来。
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -153,6 +151,15 @@ export const FIXTURES = {
   html: path.join("test", "fixtures", "original.html"),
   css: path.join("test", "fixtures", "original.css"),
 };
+
+// 只更新原件中的预期导航，实际首页仍严格校验链接、文案和顺序。
+export async function readHomeBaseline(basePath = "") {
+  const html = await readFile(FIXTURES.html, "utf8");
+  return html.replace(
+    '<a href="#examples">能做什么</a><a href="#channel">如何创作</a>',
+    `<a href="${basePath}/about">关于我们</a>`,
+  );
+}
 
 // ---- 样式：拆分后的多个文件必须按 layout 的 import 顺序拼回同一份规则集 ----
 

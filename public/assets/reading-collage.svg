@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 284" fill="none">
+  <defs>
+    <clipPath id="cover">
+      <path d="M0 0h197v236H0z"/>
+    </clipPath>
+  </defs>
+  <!-- 铅笔记下的念头 -->
+  <g transform="rotate(-8 175 149)">
+    <path fill="#E3E3DB" d="M44 62h260v188H44z"/>
+    <path fill="#FFFDF6" stroke="#242424" stroke-width="1.8" d="M36 54h260v188H36z"/>
+    <path stroke="#CCCBC0" stroke-width="1.6" d="M37 96h258M37 125h258M37 154h258M37 183h258M37 212h258"/>
+    <path stroke="#F47A32" stroke-width="12" d="m84 78-6 74m-33-42 73 10m-65 20 57-52m-53-1 50 56"/>
+    <path stroke="#222" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" d="M78 198c32-5 103-56 83-65-19-8-65 87-21 60 18-11 34-37 25-12-12 32 35-23 27-4-9 21 22-5 33-2m-106 43c26-9 63-12 87-13"/>
+    <path fill="#D8E896" d="m141 43 100-3 1 30-100 3z"/>
+  </g>
+  <!-- 书封与书签 -->
+  <g transform="translate(260 32) rotate(-4)">
+    <path d="M0 13h198v237H11c-7 0-11-5-11-12z" fill="#262893"/>
+    <path d="M9 231h186v14H9a7 7 0 0 1 0-14Z" fill="#FFFEF5"/>
+    <path d="M9 239h185" stroke="#D1D0BF" stroke-width="2"/>
+    <path fill="#F47A32" d="M147 237h22v31l-11-7-11 7z"/>
+    <g clip-path="url(#cover)">
+      <path fill="#494BDD" d="M0 0h197v236H0z"/>
+      <circle cx="143" cy="95" r="27" fill="#D8E896"/>
+      <path fill="#F7F7F4" d="M-10 182 74 98l76 78 48-48v117H-10z"/>
+      <path fill="#22244F" d="m1 237 117-111 100 94v32H1z"/>
+      <path fill="#F47A32" d="m70 236 108-89 45 39v64H70z"/>
+      <path d="M13 0v236" stroke="#252590" stroke-width="2"/>
+      <path d="M58 47q9-1 16 6 3-9 14-13m5-12q7-1 12 4 4-6 11-7" stroke="#FFFDF6" stroke-width="2.5"/>
+    </g>
+  </g>
+  <!-- 从书到一份可以打勾的清单 -->
+  <g transform="rotate(6 605 155)">
+    <path fill="#F47A32" d="M500 57h244v181H500z"/>
+    <path fill="#D8E896" d="M466 78h256v179H466z"/>
+    <g stroke="#252722">
+      <path stroke-width="2" d="M492 108h24v24h-24zM492 155h24v24h-24zM492 202h24v24h-24z"/>
+      <path stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round" d="m497 116 8 8 17-23m-25 64 8 7 16-22"/>
+      <path stroke-width="4" d="M539 120h142m-142 47h108m-108 47h132"/>
+    </g>
+    <path stroke="#242424" stroke-width="2.5" stroke-linecap="round" d="M665 73v-9a11 11 0 0 1 22 0v31a8 8 0 0 1-16 0V67a5 5 0 0 1 10 0v21"/>
+  </g>
+  <g stroke="#242424" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M135 22q20 10 25 22m-5-35 14 29m10-4 1-20"/>
+    <path d="M482 43c26-27 85-29 72-6-12 20-55 2-32-19 21-19 82-5 104 23m-4-16 5 17-20-3"/>
+    <path d="m746 175 24-9m-22 22 35 2m-39 11 23 13"/>
+  </g>
+</svg>

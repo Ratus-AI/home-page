@@ -17,6 +17,16 @@ svg {
   text-decoration: none;
 }
 
+/* 小屏也保留唯一的导航入口。 */
+.header nav a {
+  display: inline-block;
+}
+
+.header nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
 .footer a {
   white-space: nowrap;
 }

@@ -16,13 +16,14 @@ JSX + pnpm + 多阶段 Dockerfile。
 | 项         | 做法                                           | 校验                                                            |
 | ---------- | ---------------------------------------------- | --------------------------------------------------------------- |
 | CSS        | 原站 `<style>` 按组件域拆成 `app/styles/*.css` | 按 layout import 顺序拼回，120 条规则与原 `styles.css` 逐字相同 |
-| DOM / 文案 | 按原结构拆组件，class 名一律不改               | 归一化后与原页 `body` 逐 token 相同（385 个）                   |
+| DOM / 文案 | 按原结构拆组件，class 名一律不改               | 归一化后与首页基线逐 token 相同（382 个）                       |
 | favicon    | 原 data URI 解码成 `app/icon.svg`              | 与原内联 SVG 相同                                               |
 | Logo       | 原内联 SVG 抽出成文件                          | 与 `ratus-lockup.svg` / `ratus-logotype.svg` 相同               |
 | 渲染结果   | 8 档宽度（360→1920）无头 Chrome 截图           | SHA-256 与原站逐像素相同                                        |
 
-有意的改动只有两处，都在 `scripts/lib/parity.mjs` 里登记，其余一律严格比对：
+首页与原件的以下差异由 `scripts/lib/parity.mjs` 处理，其余部分严格比对。
 
+- 顶部导航改为「关于我们」并指向 `/about`，校验时按部署子路径生成预期链接。
 - 品牌与页脚的 `href="#"` 改成 `/`（避免跳回锚点后 URL 停在 `#`）。
 - 页脚增加 [沪ICP备2026070179号](https://beian.miit.gov.cn/) 和
   [沪公网安备31010402337560号](https://beian.mps.gov.cn/#/query/webSearch?code=31010402337560)。
@@ -34,6 +35,7 @@ JSX + pnpm + 多阶段 Dockerfile。
 app/
   layout.jsx           metadata / viewport；CSS import 顺序的唯一来源
   page.jsx             首页组装
+  about/               关于我们页面及其独立样式
   styles/              原站样式按组件域拆分，import 顺序即层叠顺序
     base.css           变量、盒模型、文档基线、容器、跳转链接
     header.css         顶栏：logo、导航、开发中标记

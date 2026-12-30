@@ -42,6 +42,18 @@ test("导航与画面容器都有可读名称", { skip }, async () => {
   assert.match(html, /aria-labelledby="/);
 });
 
+test("关于我们页面标明当前导航，插画和返回首页链接支持部署子路径", { skip }, async () => {
+  const html = await readFile(".next/server/app/about.html", "utf8");
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  assert.match(html, /<title>关于我们 — Ratus<\/title>/);
+  assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1);
+  const current = html.match(/<a[^>]*aria-current="page"[^>]*>关于我们<\/a>/)?.[0];
+  assert.ok(current?.includes(`href="${basePath}/about"`));
+  const main = html.match(/<main\b[\s\S]*?<\/main>/)?.[0];
+  assert.ok(main?.includes(`src="${basePath}/assets/reading-collage.svg"`));
+  assert.ok(main?.includes(`href="${basePath || "/"}"`));
+});
+
 test("每个 aria-labelledby 都能找到目标 id", { skip }, async () => {
   const html = await htmlReady();
   const refs = [...html.matchAll(/aria-labelledby="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/));

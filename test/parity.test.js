@@ -9,6 +9,7 @@ import {
   FIXTURES,
   cssUnits,
   diffTokens,
+  readHomeBaseline,
   readStyleImports,
   tokenizeBody,
 } from "../scripts/lib/parity.mjs";
@@ -53,7 +54,7 @@ test(
   "DOM：构建产物与原件 body 的结构、class、文案完全一致",
   { skip: !existsSync(BUILD_HTML) },
   async () => {
-    const expected = tokenizeBody(await readFile(FIXTURES.html, "utf8"), { basePath: BASE_PATH });
+    const expected = tokenizeBody(await readHomeBaseline(BASE_PATH), { basePath: BASE_PATH });
     const actual = tokenizeBody(await readFile(BUILD_HTML, "utf8"), { basePath: BASE_PATH });
 
     if (expected.length !== actual.length || expected.some((t, i) => t !== actual[i])) {
